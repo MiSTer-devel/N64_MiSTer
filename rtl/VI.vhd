@@ -140,6 +140,9 @@ architecture arch of VI is
    signal newLine                         : std_logic;
    
    signal sameFrameCnt              : unsigned(4 downto 0) := (others => '0');
+   signal cleanSameFrameCnt         : unsigned(4 downto 0) := (others => '0');
+   signal vi_blockVIFB              : std_logic;
+   signal clean_blockVIFB           : std_logic;
    signal video_blockVIFB           : std_logic;
    
    -- fps counter
@@ -153,9 +156,28 @@ architecture arch of VI is
    signal ss_in  : t_ssarray := (others => (others => '0'));  
    signal ss_out : t_ssarray := (others => (others => '0')); 
 
-begin 
+   procedure trackRepeatedFrame(
+      restart        : in boolean;
+      signal count   : inout unsigned(4 downto 0);
+      signal blocked : out std_logic) is
+   begin
+      if restart then
+         blocked <= '0';
+         count   <= (others => '0');
+      elsif count < 30 then
+         count <= count + 1;
+      else
+         blocked <= '1';
+      end if;
+   end procedure;
+
+begin
+
+   -- Switching modes must not carry the other mode's repeated-field history.
+   video_blockVIFB <= clean_blockVIFB when VI_DIRECTFBMODE = '1' else vi_blockVIFB;
 
    process (clk1x)
+      variable restartFrameCount : boolean;
    begin
       if rising_edge(clk1x) then
       
@@ -340,15 +362,10 @@ begin
                      fpscountBCD_next(3 downto 0) <= fpscountBCD_next(3 downto 0) + 1;
                   end if;
                end if;
-               -- NBA Courtside 2 clean HDMI fix
-               if (VI_ORIGIN(23 downto 12) /= fps_VI_ORIGIN_last(23 downto 12) or VI_CTRL_SERRATE = '0' or VI_Y_SCALE_FACTOR > x"400") then
-                  video_blockVIFB <= '0';
-                  sameFrameCnt    <= (others => '0');
-               elsif (sameFrameCnt < 30) then
-                  sameFrameCnt <= sameFrameCnt + 1;
-               else
-                  video_blockVIFB <= '1';
-               end if;
+               restartFrameCount := VI_ORIGIN(23 downto 12) /= fps_VI_ORIGIN_last(23 downto 12) or VI_CTRL_SERRATE = '0';
+               trackRepeatedFrame(restartFrameCount, sameFrameCnt, vi_blockVIFB);
+               -- NBA Courtside 2 needs the high Y-scale exception only in Clean HDMI.
+               trackRepeatedFrame(restartFrameCount or VI_Y_SCALE_FACTOR > x"400", cleanSameFrameCnt, clean_blockVIFB);
             end if;
             
             second_ena <= '0';

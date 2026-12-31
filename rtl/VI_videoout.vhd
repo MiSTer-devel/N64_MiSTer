@@ -531,6 +531,7 @@ begin
       error_outProcess              => error_outProcess,
             
       ISPAL                         => ISPAL,
+      VI_DIRECTFBMODE               => VI_DIRECTFBMODE,
       VI_BILINEAROFF                => VI_BILINEAROFF,
       VI_DEBLUR                     => VI_DEBLUR_2xscale,
       VI_GAMMAOFF                   => VI_GAMMAOFF,
