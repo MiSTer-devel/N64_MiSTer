@@ -81,8 +81,6 @@ architecture arch of VI_outProcess is
    signal fetch_y       : unsigned(9 downto 0) := (others => '0');
    
    signal x_accu        : unsigned(19 downto 0) := (others => '0');
-   signal vi_x_end      : unsigned(9 downto 0) := (others => '0');
-   signal clean_x_end   : unsigned(9 downto 0) := (others => '0');
    
    signal topleft       : tcolor := (others => (others => '0'));
    signal bottomleft    : tcolor := (others => (others => '0'));
@@ -134,9 +132,6 @@ begin
 
    outprocIdle <= '1' when (state = IDLE) else '0';
 
-   -- Keep both measurements current across live video mode changes.
-   line_x_end <= clean_x_end when VI_DIRECTFBMODE = '1' else vi_x_end;
-
    GUARD_START <= GUARD_START_PAL when (ISPAL = '1') else GUARD_START_NTSC;
    GUARD_STOP  <= GUARD_STOP_PAL  when (ISPAL = '1') else GUARD_STOP_NTSC;
    
@@ -173,8 +168,8 @@ begin
             when IDLE =>
                if (newFrame = '1') then
                   fetch_y   <= (others => '0');
-                  if (VI_H_VIDEO_END <= VI_H_VIDEO_START) then
-                     clean_x_end <= (others => '0');
+                  if (VI_DIRECTFBMODE = '1' and VI_H_VIDEO_END <= VI_H_VIDEO_START) then
+                     line_x_end <= (others => '0');
                   end if;
                end if;
                if (startOut = '1') then
@@ -232,11 +227,12 @@ begin
 
                dx             <= dx + 1;
                fetch_x        <= fetch_x + 1;
-               if (dx + 1 = VI_H_VIDEO_END or (fetch_x >= 639 and dx < VI_H_VIDEO_END)) then
-                  clean_x_end <= x_accu(19 downto 10);
+               -- Original VI reports the full line. Clean HDMI uses the active window.
+               if (VI_DIRECTFBMODE = '1' and dx + 1 = VI_H_VIDEO_END) or
+                  (fetch_x >= 639 and (VI_DIRECTFBMODE = '0' or dx < VI_H_VIDEO_END)) then
+                  line_x_end <= x_accu(19 downto 10);
                end if;
                if (fetch_x >= 639) then
-                  vi_x_end   <= x_accu(19 downto 10);
                   state      <= IDLE;
                   fetch_y    <= fetch_y + 1;
                end if;
