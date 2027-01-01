@@ -153,7 +153,7 @@ architecture arch of VI is
    signal ss_in  : t_ssarray := (others => (others => '0'));  
    signal ss_out : t_ssarray := (others => (others => '0')); 
 
-begin 
+begin
 
    process (clk1x)
    begin
@@ -340,7 +340,9 @@ begin
                      fpscountBCD_next(3 downto 0) <= fpscountBCD_next(3 downto 0) + 1;
                   end if;
                end if;
-               if (VI_ORIGIN(23 downto 12) /= fps_VI_ORIGIN_last(23 downto 12) or VI_CTRL_SERRATE = '0') then
+               -- Only Clean HDMI needs the high Y-scale exception for NBA Courtside 2.
+               if (VI_ORIGIN(23 downto 12) /= fps_VI_ORIGIN_last(23 downto 12) or VI_CTRL_SERRATE = '0' or
+                   (VI_DIRECTFBMODE = '1' and VI_Y_SCALE_FACTOR > x"400")) then
                   video_blockVIFB <= '0';
                   sameFrameCnt    <= (others => '0');
                elsif (sameFrameCnt < 30) then

@@ -16,6 +16,7 @@ entity VI_outProcess is
       error_outProcess              : out std_logic := '0';
                   
       ISPAL                         : in  std_logic;
+      VI_DIRECTFBMODE               : in  std_logic;
       VI_BILINEAROFF                : in  std_logic;
       VI_DEBLUR                     : in  std_logic;
       VI_GAMMAOFF                   : in  std_logic;
@@ -167,6 +168,9 @@ begin
             when IDLE =>
                if (newFrame = '1') then
                   fetch_y   <= (others => '0');
+                  if (VI_DIRECTFBMODE = '1' and VI_H_VIDEO_END <= VI_H_VIDEO_START) then
+                     line_x_end <= (others => '0');
+                  end if;
                end if;
                if (startOut = '1') then
                   state       <= STARTFETCH;
@@ -223,10 +227,14 @@ begin
 
                dx             <= dx + 1;
                fetch_x        <= fetch_x + 1;
+               -- Original VI reports the full line. Clean HDMI uses the active window.
+               if (VI_DIRECTFBMODE = '1' and dx + 1 = VI_H_VIDEO_END) or
+                  (fetch_x >= 639 and (VI_DIRECTFBMODE = '0' or dx < VI_H_VIDEO_END)) then
+                  line_x_end <= x_accu(19 downto 10);
+               end if;
                if (fetch_x >= 639) then
                   state      <= IDLE;
                   fetch_y    <= fetch_y + 1;
-                  line_x_end <= x_accu(19 downto 10);
                end if;
                
                bi_start       <= '1';
